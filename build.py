@@ -29,6 +29,8 @@ CONFIG = {
     "login": "jhleez1",
     "name": "JIHAN LEE",
     "theme": "neon",
+    # "full" has the telemetry section, contribution snake and footer. "simple" leaves them out.
+    "style": "full",
     "site": "https://jhleez1.github.io",
     "since": 2023,
     "roles": [
@@ -45,6 +47,7 @@ CONFIG = {
         ("Languages", "Python · JavaScript · TypeScript · C · Structured Text"),
         ("Automation", "B&R Automation Studio · Siemens STEP 7 / STEP 5"),
         ("Shipped", "Lemma: 69 olympiad problems + a judge that marks code"),
+        ("Consulting", "Programming consultant for Tonbridge School's CanSat 2027 team"),
         ("Building", "A conveyor sorting station in B&R Automation Studio"),
         ("Learning", "Siemens TIA Portal and OPC UA"),
         ("Reading", "Programmable Logic Controllers (Petruzella)"),
@@ -59,21 +62,19 @@ CONFIG = {
         ("SYSTEMS", ["Git & GitHub", "WebAssembly (wasmtime)", "State machines",
                      "Backtracking", "Parsers & linters"]),
     ],
-    # Only projects that exist. "repo": None means the repository is private.
+    # Only projects that exist, in this order. A project with "repo": None is private:
+    # its card shows "note" and links to "link" instead of GitHub.
     "projects": [
-        {"title": "Lemma", "tag": "PLATFORM", "repo": None, "link": "/projects.html",
+        {"title": "Lemma", "tag": "PLATFORM", "repo": None,
+         "note": "PRIVATE – AVAILABLE ON REQUEST", "link": "https://jhleez1.github.io/projects.html",
          "desc": "Olympiad practice site for BIO, Perse, BMO and BPhO. 69 original problems, "
                  "a wasmtime-sandboxed judge that marks Python against hidden tests, and teacher marking.",
          "stack": ["Python", "Django", "WebAssembly"]},
         {"title": "PLC Sudoku Solver", "tag": "AUTOMATION",
-         "repo": "Structured-Text-ST-language-PLC-Sudoku-Solver",
+         "repo": "plc-sudoku-solver",
          "desc": "Backtracking Sudoku solver running on a B&R PLC. PLCs have no recursion, "
-                 "so it keeps its own stack of board states. Watch it solve live over VNC.",
+                 "so it keeps its own stack of board states. Loads puzzles from a file and shows the result over VNC.",
          "stack": ["Structured Text", "B&R"]},
-        {"title": "ECHO", "tag": "WEB / 3D", "repo": None, "link": "/projects.html",
-         "desc": "Cinematic 3D landing page for a fictional headphone brand, "
-                 "built with Three.js, GSAP, Lenis and custom GLSL shaders.",
-         "stack": ["TypeScript", "Three.js", "GLSL"]},
         {"title": "st-tidy", "tag": "TOOLING", "repo": "st-tidy",
          "desc": "Formatter and linter for IEC 61131-3 Structured Text, "
                  "for B&R, CODESYS and TwinCAT projects.",
@@ -82,12 +83,10 @@ CONFIG = {
          "desc": "Colour-sorting conveyor written in B&R Structured Text, "
                  "with a browser simulator to drive it.",
          "stack": ["Structured Text", "JavaScript"]},
-        {"title": "traffic-light-controller", "tag": "AUTOMATION", "repo": "traffic-light-controller",
-         "desc": "Siemens STEP 7 STL traffic lights, running on an S7 emulator in the browser.",
-         "stack": ["STEP 7 STL", "JavaScript"]},
         {"title": "Space-Sim", "tag": "SIMULATION", "repo": "Space-Sim",
-         "desc": "Explore planets and stars and watch their orbits play out in the browser.",
-         "stack": ["JavaScript", "Canvas"]},
+         "desc": "Explore planets and stars in 3D, with information on each, "
+                 "and watch their orbits play out in the browser.",
+         "stack": ["JavaScript", "Three.js", "WebGL"]},
         {"title": "revise", "tag": "APP", "repo": "revise",
          "desc": "Offline flashcards with spaced repetition and a focus timer.",
          "stack": ["JavaScript", "Offline-first"]},
@@ -306,125 +305,115 @@ def random_traces(seed, w, h, n, bands):
 # --------------------------------------------------------------------------
 # Images
 # --------------------------------------------------------------------------
+BOARD254 = ("[[0, 0, 0, 2, 6, 0, 7, 0, 1],[6, 8, 0, 0, 7, 0, 0, 9, 0],[1, 9, 0, 0, 0, 4, 5, 0, 0],"
+            "[8, 2, 0, 1, 0, 0, 0, 4, 0],[0, 0, 4, 6, 0, 2, 9, 0, 0],[0, 5, 0, 0, 0, 3, 0, 2, 8],"
+            "[0, 0, 9, 3, 0, 0, 0, 7, 4],[0, 4, 0, 0, 5, 0, 0, 3, 6],[7, 0, 3, 0,1, 8, 0, 0, 0]]")
+
+
+def solve_sudoku(text):
+    """Same rules as the PLC solver: row, column and box, filled by backtracking."""
+    digits = [int(ch) for ch in text if ch.isdigit()]
+    g = [digits[r * 9:r * 9 + 9] for r in range(9)]
+
+    def ok(r, c, n):
+        if n in g[r] or any(g[i][c] == n for i in range(9)):
+            return False
+        br, bc = r // 3 * 3, c // 3 * 3
+        return all(g[br + i][bc + j] != n for i in range(3) for j in range(3))
+
+    def bt():
+        for r in range(9):
+            for c in range(9):
+                if g[r][c] == 0:
+                    for n in range(1, 10):
+                        if ok(r, c, n):
+                            g[r][c] = n
+                            if bt():
+                                return True
+                            g[r][c] = 0
+                    return False
+        return True
+
+    puzzle = [row[:] for row in g]
+    bt()
+    return puzzle, g
+
+
 def hero(p, c):
-    W, H = 1200, 420
+    W, H = 1200, 400
     defs, body = backdrop(p, W, H)
-    defs += (
-        f'<linearGradient id="ng" x1="0" y1="0" x2="1" y2="0" spreadMethod="reflect">'
-        f'<stop offset="0" stop-color="{p["a1"]}"/><stop offset=".5" stop-color="{p["a3"]}"/>'
-        f'<stop offset="1" stop-color="{p["a2"]}"/>'
-        f'<animateTransform attributeName="gradientTransform" type="translate" values="0 0;1 0;0 0" '
-        f'dur="10s" repeatCount="indefinite"/></linearGradient>'
-        f'<linearGradient id="scan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{p["a1"]}" stop-opacity="0"/>'
-        f'<stop offset="1" stop-color="{p["a1"]}" stop-opacity=".14"/></linearGradient>'
-    )
-    traces = random_traces(11, W, H, 10, [(26, 36), (334, 344)])
-    body += f'<g opacity=".9">{trace_pulses(p, traces, 3)}</g>'
-    body += brackets(18, 18, W - 36, H - 36, 26, p["a1"])
 
-    # Top label
-    body += led(78, 62, p["ok"], 4, blink=1.6)
-    body += (f'<text x="94" y="67" class="m" font-size="14" fill="{p["dim"]}" letter-spacing="2">'
-             f'SYS://{esc(c["login"].upper())}  <tspan fill="{p["line"]}">──</tspan>  NODE 01  '
-             f'<tspan fill="{p["line"]}">──</tspan>  STATUS: <tspan fill="{p["ok"]}">ONLINE</tspan></text>')
-
-    # Name with glitch layers
-    name = esc(c["name"])
-    common = f'x="70" y="196" class="s" font-size="98" font-weight="800" letter-spacing="5"'
-    kt = "0;.86;.865;.87;.9;.905;.91;1"
-    body += (
-        f'<text {common} fill="{p["a2"]}" opacity="0">{name}'
-        f'<animate attributeName="opacity" values="0;0;.8;0;0;.7;0;0" keyTimes="{kt}" dur="6s" repeatCount="indefinite"/>'
-        f'<animateTransform attributeName="transform" type="translate" values="0 0;0 0;-7 2;0 0;0 0;5 -2;0 0;0 0" '
-        f'keyTimes="{kt}" dur="6s" repeatCount="indefinite"/></text>'
-        f'<text {common} fill="{p["a1"]}" opacity="0">{name}'
-        f'<animate attributeName="opacity" values="0;0;.8;0;0;.7;0;0" keyTimes="{kt}" dur="6s" begin=".03s" repeatCount="indefinite"/>'
-        f'<animateTransform attributeName="transform" type="translate" values="0 0;0 0;6 -2;0 0;0 0;-4 1;0 0;0 0" '
-        f'keyTimes="{kt}" dur="6s" begin=".03s" repeatCount="indefinite"/></text>'
-        f'<text {common} fill="url(#ng)">{name}</text>'
-    )
-    body += (f'<rect x="72" y="214" height="3" width="0" rx="1.5" fill="url(#ng)">'
-             f'<animate attributeName="width" values="0;150;150;0" keyTimes="0;.15;.85;1" dur="7s" repeatCount="indefinite"/></rect>')
-
-    # Typewriter roles
-    body += f'<text x="70" y="266" class="m" font-size="26" font-weight="700" fill="{p["a1"]}">&gt;</text>'
-    body += typewriter(c["roles"], 100, 266, 26, p["text"], p["a1"], "tw")
-    body += (f'<text x="72" y="314" class="s" font-size="20" fill="{p["dim"]}">Algorithms, maths and '
-             f'<tspan fill="{p["a2"]}" font-weight="600">the machines they run on.</tspan></text>')
-
-    # HUD
-    cx, cy = 965, 196
-    rot = lambda dur, rev=False: (f'<animateTransform attributeName="transform" type="rotate" '
-                                 f'from="{360 if rev else 0} {cx} {cy}" to="{0 if rev else 360} {cx} {cy}" '
-                                 f'dur="{dur}s" repeatCount="indefinite"/>')
-    ticks = "".join(
-        f'<line x1="{f(cx + 112 * math.cos(a))}" y1="{f(cy + 112 * math.sin(a))}" '
-        f'x2="{f(cx + (124 if i % 5 == 0 else 118) * math.cos(a))}" y2="{f(cy + (124 if i % 5 == 0 else 118) * math.sin(a))}" '
-        f'stroke="{p["a1"] if i % 15 == 0 else p["dim"]}" stroke-width="{2 if i % 5 == 0 else 1}"/>'
-        for i in range(60) for a in [i * math.pi / 30])
-    hexagon = lambda r, rotd=0: " ".join(
-        f"{f(cx + r * math.cos(math.radians(60 * k + rotd)))},{f(cy + r * math.sin(math.radians(60 * k + rotd)))}"
-        for k in range(6))
-    body += (
-        f'<circle cx="{cx}" cy="{cy}" r="96" fill="{p["a1"]}" opacity=".07" filter="url(#softglow)"/>'
-        f'<g><circle cx="{cx}" cy="{cy}" r="152" fill="none" stroke="{p["line"]}" stroke-width="1.5" stroke-dasharray="2 7"/>{rot(80)}</g>'
-        f'<g><circle cx="{cx}" cy="{cy}" r="138" fill="none" stroke="{p["a1"]}" stroke-opacity=".55" stroke-width="2" '
-        f'stroke-dasharray="70 18 8 18 140 30"/>{rot(26, True)}</g>'
-        f'<g>{ticks}{rot(60)}</g>'
-        f'<g><circle cx="{cx}" cy="{cy}" r="100" fill="none" stroke="{p["a2"]}" stroke-width="3" stroke-linecap="round" '
-        f'stroke-dasharray="46 582" filter="url(#glow)"/>'
-        f'<circle cx="{cx}" cy="{cy}" r="100" fill="none" stroke="{p["a3"]}" stroke-width="3" stroke-linecap="round" '
-        f'stroke-dasharray="18 610" stroke-dashoffset="-314" filter="url(#glow)"/>{rot(5)}</g>'
-        f'<polygon points="{hexagon(66, 30)}" fill="{p["panel"]}" fill-opacity=".85" stroke="{p["a1"]}" stroke-width="2.5" filter="url(#glow)"/>'
-        f'<g><polygon points="{hexagon(52)}" fill="none" stroke="{p["a3"]}" stroke-width="1.5" stroke-opacity=".7"/>{rot(14, True)}</g>'
-        f'<text x="{cx}" y="{cy + 16}" text-anchor="middle" class="m" font-size="46" font-weight="800" fill="url(#ng)">JL</text>'
-        f'<circle r="5" fill="{p["a2"]}" filter="url(#glow)"><animateMotion dur="9s" repeatCount="indefinite" '
-        f'path="M{cx + 138} {cy} A138 138 0 1 1 {cx - 138} {cy} A138 138 0 1 1 {cx + 138} {cy}"/></circle>'
-        f'<circle r="3.5" fill="{p["a1"]}" filter="url(#glow)"><animateMotion dur="14s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear" '
-        f'path="M{cx + 152} {cy} A152 152 0 1 1 {cx - 152} {cy} A152 152 0 1 1 {cx + 152} {cy}"/></circle>'
-    )
-    small = f'class="m" font-size="11" fill="{p["dim"]}" letter-spacing="1.5"'
-    body += (f'<text x="{cx + 120}" y="{cy - 140}" {small}>SYNC <tspan fill="{p["ok"]}">100%</tspan></text>'
-             f'<text x="{cx - 200}" y="{cy + 150}" {small}>SCAN <tspan fill="{p["a1"]}">4 ms</tspan></text>'
-             f'<text x="{cx + 128}" y="{cy + 150}" {small}>I/O <tspan fill="{p["a2"]}">32/32</tspan></text>')
-
-    # Status bar
+    # Name and roles
+    body += (f'<text x="70" y="148" class="s" font-size="92" font-weight="800" letter-spacing="2" '
+             f'fill="{p["text"]}">{esc(c["name"])}</text>'
+             f'<rect x="73" y="168" width="64" height="5" rx="2.5" fill="{p["a1"]}"/>'
+             f'<rect x="143" y="168" width="22" height="5" rx="2.5" fill="{p["a2"]}"/>')
+    body += f'<text x="70" y="226" class="m" font-size="24" font-weight="700" fill="{p["a1"]}">&gt;</text>'
+    body += typewriter(c["roles"], 98, 226, 24, p["text"], p["a1"], "tw")
+    body += (f'<text x="72" y="274" class="s" font-size="20" fill="{p["dim"]}">Algorithms, maths and '
+             f'<tspan fill="{p["text"]}" font-weight="600">the machines they run on.</tspan></text>')
     years = dt.date.today().year - c["since"]
-    body += f'<rect x="30" y="364" width="{W - 60}" height="34" rx="8" fill="{p["panel"]}" fill-opacity=".9" stroke="{p["line"]}"/>'
-    items = [("RUN", p["ok"], 1.2), ("I/O OK", p["a1"], None), ("EN / KO", p["a3"], None),
-             ("UK", p["a2"], None), (f"CODING SINCE {c['since']} · {years} YRS", p["warn"], 2.4)]
-    x = 52
-    for label, col, blink in items:
-        body += led(x, 381, col, 3.5, blink)
-        body += f'<text x="{x + 12}" y="386" class="m" font-size="12.5" fill="{p["text"]}" letter-spacing="1.5">{esc(label)}</text>'
-        x += 12 + len(label) * (12.5 * CW + 1.5) + 34
-    body += (f'<text x="{W - 52}" y="386" text-anchor="end" class="m" font-size="12.5" fill="{p["dim"]}" '
-             f'letter-spacing="1.5">github.com/<tspan fill="{p["a1"]}">{esc(c["login"])}</tspan></text>')
+    facts = ["Maths &amp; CS student, UK", "English / 한국어", f"coding since {c['since']} ({years} yrs)"]
+    body += (f'<text x="72" y="340" class="m" font-size="13.5" fill="{p["dim"]}" letter-spacing=".5">'
+             + f' <tspan fill="{p["line"]}">|</tspan> '.join(facts) + '</text>')
 
-    # Scan line
-    body += (f'<rect x="0" y="-60" width="{W}" height="60" fill="url(#scan)">'
-             f'<animate attributeName="y" values="-60;{H}" dur="6s" repeatCount="indefinite"/></rect>')
+    # A Sudoku from the PLC solver, filling itself in
+    puzzle, solved = solve_sudoku(BOARD254)
+    cs, gx, gy = 30, 848, 52
+    period, step, hold = 13.0, 0.085, 4.0
+    body += (f'<rect x="{gx - 12}" y="{gy - 12}" width="{9 * cs + 24}" height="{9 * cs + 24}" rx="10" '
+             f'fill="{p["panel"]}" stroke="{p["line"]}"/>')
+    for k in range(10):
+        thick = k % 3 == 0
+        col = p["dim"] if thick else p["line"]
+        sw = 1.8 if thick else 1
+        body += (f'<line x1="{gx}" y1="{gy + k * cs}" x2="{gx + 9 * cs}" y2="{gy + k * cs}" stroke="{col}" stroke-width="{sw}"/>'
+                 f'<line x1="{gx + k * cs}" y1="{gy}" x2="{gx + k * cs}" y2="{gy + 9 * cs}" stroke="{col}" stroke-width="{sw}"/>')
+    empties = [(r, cc) for r in range(9) for cc in range(9) if puzzle[r][cc] == 0]
+    fill_end = 0.8 + len(empties) * step
+    fade = fill_end + hold
+    cur = [(0, gx), (0.8, gx)]
+    cur_y = [(0, gy), (0.8, gy)]
+    for i, (r, cc) in enumerate(empties):
+        t = 0.8 + i * step
+        cur.append((t, gx + cc * cs))
+        cur_y.append((t, gy + r * cs))
+    vx, kx = keytimes(cur, period)
+    vy, ky = keytimes(cur_y, period)
+    body += (f'<rect x="{gx}" y="{gy}" width="{cs}" height="{cs}" fill="{p["a1"]}" fill-opacity=".22" stroke="{p["a1"]}">'
+             f'<animate attributeName="x" calcMode="discrete" values="{vx}" keyTimes="{kx}" dur="{period}s" repeatCount="indefinite"/>'
+             f'<animate attributeName="y" calcMode="discrete" values="{vy}" keyTimes="{ky}" dur="{period}s" repeatCount="indefinite"/>'
+             f'<animate attributeName="opacity" values="1;1;0;0" keyTimes="0;{f(fill_end / period)};{f((fill_end + .1) / period)};1" '
+             f'dur="{period}s" repeatCount="indefinite"/></rect>')
+    for r in range(9):
+        for cc in range(9):
+            x, y = gx + cc * cs + cs / 2, gy + r * cs + cs / 2 + 6
+            if puzzle[r][cc]:
+                body += (f'<text x="{f(x)}" y="{f(y)}" text-anchor="middle" class="m" font-size="16" font-weight="700" '
+                         f'fill="{p["text"]}">{puzzle[r][cc]}</text>')
+            else:
+                t = 0.8 + empties.index((r, cc)) * step
+                body += (f'<text x="{f(x)}" y="{f(y)}" text-anchor="middle" class="m" font-size="16" '
+                         f'fill="{p["a1"]}" opacity="0">{solved[r][cc]}'
+                         f'<animate attributeName="opacity" values="0;0;1;1;0;0" '
+                         f'keyTimes="0;{f(t / period)};{f((t + .05) / period)};{f(fade / period)};{f((fade + .6) / period)};1" '
+                         f'dur="{period}s" repeatCount="indefinite"/></text>')
+    body += (f'<text x="{gx + 9 * cs / 2}" y="{gy + 9 * cs + 40}" text-anchor="middle" class="m" font-size="12" '
+             f'fill="{p["dim"]}">board254.txt from my PLC Sudoku solver</text>')
     return doc(W, H, f"{c['name']}: {c['roles'][0]}", body, defs)
 
 
 def section(p, num, title, sub):
-    W, H = 1200, 76
-    tw = 70 + (len(title) + 3) * (24 * CW + 4) + 10
-    line_x = max(tw + 30, 70 + len(sub) * 13 * CW + 30)
-    defs = (f'<linearGradient id="ln" gradientUnits="userSpaceOnUse" x1="{f(line_x)}" y1="0" x2="{W}" y2="0"><stop offset="0" stop-color="{p["a1"]}"/>'
-            f'<stop offset=".6" stop-color="{p["a2"]}" stop-opacity=".5"/><stop offset="1" stop-color="{p["a2"]}" stop-opacity="0"/></linearGradient>')
+    W, H = 1200, 72
+    tw = 46 + len(title) * 26 * 0.62 + 24
     body = (
-        f'<text x="6" y="48" class="m" font-size="34" font-weight="800" fill="{p["a1"]}" filter="url(#glow)">{num}</text>'
-        f'<text x="70" y="40" class="m" font-size="24" font-weight="800" fill="{p["text"]}" letter-spacing="4">'
-        f'<tspan fill="{p["a2"]}">//</tspan> {esc(title)}</text>'
-        f'<text x="72" y="64" class="m" font-size="13" fill="{p["dim"]}" letter-spacing="1">{esc(sub)}</text>'
-        f'<line x1="{f(line_x)}" y1="33" x2="{W - 6}" y2="33" stroke="url(#ln)" stroke-width="1.5"/>'
-        f'<rect x="{f(line_x)}" y="29" width="8" height="8" fill="{p["a1"]}" transform="rotate(45 {f(line_x + 4)} 33)"/>'
-        f'<circle cy="33" r="3" fill="{p["text"]}" filter="url(#glow)">'
-        f'<animate attributeName="cx" values="{f(line_x + 14)};{W - 6}" dur="3.5s" repeatCount="indefinite"/>'
-        f'<animate attributeName="opacity" values="1;1;0" keyTimes="0;.7;1" dur="3.5s" repeatCount="indefinite"/></circle>'
+        f'<text x="4" y="40" class="m" font-size="15" font-weight="700" fill="{p["a1"]}">{num}</text>'
+        f'<text x="44" y="42" class="s" font-size="28" font-weight="800" fill="{p["text"]}">{esc(title)}</text>'
+        f'<text x="45" y="64" class="s" font-size="14" fill="{p["dim"]}">{esc(sub)}</text>'
+        f'<line x1="{f(tw)}" y1="33" x2="{W - 4}" y2="33" stroke="{p["line"]}" stroke-width="1.5"/>'
+        f'<circle cx="{f(tw)}" cy="33" r="3" fill="{p["a1"]}"/>'
     )
-    return doc(W, H, f"{num} {title}", body, defs)
+    return doc(W, H, f"{num} {title}", body)
 
 
 def button(p, label, icon):
@@ -458,7 +447,7 @@ def terminal(p, c):
              f'<circle cx="28" cy="22" r="6.5" fill="{p["err"]}"/><circle cx="50" cy="22" r="6.5" fill="{p["warn"]}"/>'
              f'<circle cx="72" cy="22" r="6.5" fill="{p["ok"]}"/>'
              f'<text x="{W / 2}" y="27" text-anchor="middle" class="m" font-size="13" fill="{p["dim"]}">'
-             f'jihan@{esc(c["login"])}: ~ — zsh — 120×40</text>')
+             f'jihan@{esc(c["login"])}: ~</text>')
 
     # Prompt with the command typed out once
     py = top + 46
@@ -493,7 +482,6 @@ def terminal(p, c):
         o = -s / 2 + 22 + k * (s - 44) / 6
         chip_traces.append([(gx + o, gy - s / 2 - 16), (gx + o, gy - s / 2 - 40 - k * 4), (gx + o - 30, gy - s / 2 - 70 - k * 4)])
         chip_traces.append([(gx + o, gy + s / 2 + 16), (gx + o, gy + s / 2 + 40 + k * 4), (gx + o + 30, gy + s / 2 + 70 + k * 4)])
-    body += f'<g opacity=".9">{trace_pulses(p, chip_traces, 5)}</g>'
     body += "".join(pins)
     body += (f'<rect x="{gx - s / 2}" y="{gy - s / 2}" width="{s}" height="{s}" rx="16" fill="{p["panel"]}" stroke="url(#ng)" stroke-width="2.5" filter="url(#glow)"/>'
              f'<rect x="{gx - s / 2 + 22}" y="{gy - s / 2 + 22}" width="{s - 44}" height="{s - 44}" rx="8" fill="none" stroke="{p["line"]}" stroke-width="1.5">'
@@ -502,9 +490,10 @@ def terminal(p, c):
              f'<text x="{gx}" y="{gy + 40}" text-anchor="middle" class="m" font-size="10" fill="{p["dim"]}" letter-spacing="2">JHLEEZ1-X1</text>'
              f'<circle cx="{gx - s / 2 + 14}" cy="{gy - s / 2 + 14}" r="3.5" fill="{p["a1"]}"/>')
 
-    # Info column
-    ix, kx = 450, 600
+    # Info column. The font shrinks if the longest line wouldn't fit.
+    ix, kx = 450, 590
     ly = py + 52
+    fs = min(17, (W - 30 - kx) / (max(len(v) for _, v in about) * CW))
     body += appear(0, f'<text x="{ix}" y="{ly}" class="m" font-size="22" font-weight="800">'
                       f'<tspan fill="{p["a1"]}">jihan</tspan><tspan fill="{p["dim"]}">@</tspan>'
                       f'<tspan fill="{p["a2"]}">{esc(c["login"])}</tspan></text>'
@@ -513,7 +502,7 @@ def terminal(p, c):
         y = ly + 14 + i * 33
         body += appear(i, f'<text x="{ix}" y="{y}" class="m" font-size="17" font-weight="700" fill="{p["a1"]}">{esc(k)}</text>'
                           f'<text x="{kx - 18}" y="{y}" class="m" font-size="17" fill="{p["dim"]}">:</text>'
-                          f'<text x="{kx}" y="{y}" class="m" font-size="17" fill="{p["text"]}">{esc(v)}</text>')
+                          f'<text x="{kx}" y="{y}" class="m" font-size="{f(fs)}" fill="{p["text"]}">{esc(v)}</text>')
     y = ly + 14 + (len(about) + 1) * 33 - 8
     cols = [p["bg2"], p["err"], p["ok"], p["warn"], p["a1"], p["a2"], p["a3"], p["text"]]
     blocks = "".join(f'<rect x="{ix + i * 40}" y="{y - 14}" width="36" height="20" rx="3" fill="{col}" stroke="{p["line"]}"/>'
@@ -528,26 +517,31 @@ def terminal(p, c):
     return doc(W, H, "neofetch: about Jihan", body, defs)
 
 
+# The state machine from conveyor-sorter/src/ConveyorSorter/Cyclic.st, unchanged.
 ST_CODE = [
-    "PROGRAM _CYCLIC",
-    "  CASE state OF",
-    "    IDLE:",
-    "      IF diSensor THEN state := MEASURE; END_IF",
-    "    MEASURE:",
-    "      colour := ReadColour(aiRGB);",
-    "      state := SORT;",
-    "    SORT:",
-    "      doGate[colour] := TRUE;",
-    "      state := IDLE;",
-    "  END_CASE",
-    "END_PROGRAM",
+    "CASE State OF",
+    "  STATE_IDLE:",
+    "    IF diStart AND NOT diStop THEN",
+    "      State := STATE_RUNNING;",
+    "    END_IF;",
+    "",
+    "  STATE_RUNNING:",
+    "    IF diStop THEN",
+    "      State := STATE_IDLE;",
+    "    END_IF;",
+    "",
+    "  STATE_FAULT:",
+    "    IF NOT diEStop AND diReset THEN",
+    "      State := STATE_IDLE;",
+    "    END_IF;",
+    "END_CASE;",
 ]
+ST_FIRST_LINE = 21  # where this block starts in Cyclic.st
 
 
 def st_line(p, s):
     import re
-    kw = {"PROGRAM", "CASE", "OF", "IF", "THEN", "END_IF", "END_CASE", "END_PROGRAM", "TRUE", "FALSE"}
-    states = {"IDLE", "MEASURE", "SORT"}
+    kw = {"CASE", "OF", "IF", "THEN", "END_IF", "END_CASE", "AND", "NOT", "TRUE", "FALSE"}
     out = []
     for tok in re.findall(r"\s+|:=|[A-Za-z_][A-Za-z0-9_]*|.", s):
         if tok.isspace():
@@ -556,11 +550,9 @@ def st_line(p, s):
         col = p["text"]
         if tok in kw:
             col = p["a2"]
-        elif tok in states:
+        elif tok.startswith("STATE_"):
             col = p["a1"]
-        elif tok == "_CYCLIC" or tok == "ReadColour":
-            col = p["a3"]
-        elif tok in (":=", ";", ":", "(", ")", "[", "]"):
+        elif tok in (":=", ";", ":"):
             col = p["dim"]
         elif tok.startswith(("di", "do", "ai")):
             col = p["warn"]
@@ -569,94 +561,97 @@ def st_line(p, s):
 
 
 def control_room(p, c):
-    W, H = 1200, 360
+    W, H = 1200, 380
     defs, body = backdrop(p, W, H, glow=False)
-    # Code panel
-    px, py, pw = 24, 24, 470
-    lh = 21
+    # Code panel: the real state machine, with the line the PLC is on highlighted
+    px, py, pw = 24, 24, 440
+    lh = 17
     body += (f'<rect x="{px}" y="{py}" width="{pw}" height="{H - 48}" rx="10" fill="{p["panel"]}" stroke="{p["line"]}"/>'
              f'<path d="M{px + 10} {py + .5}H{px + pw - 10}A9.5 9.5 0 0 1 {px + pw - .5} {py + 10}V{py + 34}H{px + .5}V{py + 10}A9.5 9.5 0 0 1 {px + 10} {py + .5}Z" fill="{p["bg2"]}"/>'
-             f'<text x="{px + 16}" y="{py + 22}" class="m" font-size="12.5" fill="{p["text"]}">sorter.st</text>'
-             f'<text x="{px + pw - 16}" y="{py + 22}" text-anchor="end" class="m" font-size="11.5" fill="{p["dim"]}" letter-spacing="1">'
-             f'TASK CYCLIC #1 · <tspan fill="{p["ok"]}">4 ms</tspan></text>')
-    code_y = py + 64
-    order = [0, 1, 2, 3, 1, 4, 5, 6, 1, 7, 8, 9, 10, 11]
-    step = 0.42
-    frames = [(i * step, code_y + ln * lh - 15) for i, ln in enumerate(order)]
+             f'<text x="{px + 16}" y="{py + 22}" class="m" font-size="12.5" fill="{p["text"]}">Cyclic.st</text>'
+             f'<text x="{px + pw - 16}" y="{py + 22}" text-anchor="end" class="m" font-size="11.5" fill="{p["dim"]}">'
+             f'State = <tspan fill="{p["ok"]}">STATE_RUNNING</tspan></text>')
+    code_y = py + 62
+    order = [0, 6, 7, 9, 15]
+    step = 0.5
+    frames = [(i * step, code_y + ln * lh - 14) for i, ln in enumerate(order)]
     vals, kts = keytimes(frames, len(order) * step)
-    body += (f'<rect x="{px + 8}" y="{code_y - 15}" width="{pw - 16}" height="{lh}" rx="3" fill="{p["a1"]}" fill-opacity=".14" '
+    body += (f'<rect x="{px + 8}" y="{code_y - 14}" width="{pw - 16}" height="{lh}" rx="3" fill="{p["a1"]}" fill-opacity=".14" '
              f'stroke="{p["a1"]}" stroke-opacity=".45">'
              f'<animate attributeName="y" calcMode="discrete" values="{vals}" keyTimes="{kts}" dur="{f(len(order) * step)}s" repeatCount="indefinite"/></rect>')
     for i, line in enumerate(ST_CODE):
         y = code_y + i * lh
-        body += (f'<text x="{px + 18}" y="{y}" class="m" font-size="11.5" fill="{p["dim"]}" opacity=".6">{i + 1:>2}</text>'
-                 f'<text x="{px + 46}" y="{y}" class="m" font-size="13.5">{st_line(p, line)}</text>')
+        body += (f'<text x="{px + 16}" y="{y}" class="m" font-size="11" fill="{p["dim"]}" opacity=".6">{i + ST_FIRST_LINE:>2}</text>'
+                 f'<text x="{px + 44}" y="{y}" class="m" font-size="13">{st_line(p, line)}</text>')
 
-    # Conveyor, seen from above
-    x0, x1, by = 520, 1160, 150
+    # Conveyor, seen from above: red to bin A, blue to bin B, green to the end of the belt
+    x0, x1, by = 510, 1160, 160
     v, S, n = 120.0, 1.5, 6
     P = S * n
-    gates = [760, 900, 1040]
-    colours = [p["a2"], p["ok"], p["a1"]]
-    names = ["BIN A", "BIN B", "BIN C"]
-    drop = 77
+    red, blue, green = p["err"], p["a1"], p["ok"]
+    gates = {0: (780, red, "BIN A · red"), 1: (960, blue, "BIN B · blue")}
+    colours = [red, blue, green]
+    drop = 80
+    end_x = x1 - 10
     defs += (f'<pattern id="belt" width="18" height="26" patternUnits="userSpaceOnUse" y="{by - 13}">'
              f'<rect width="18" height="26" fill="{p["bg2"]}"/><path d="M4 26L14 0" stroke="{p["line"]}" stroke-width="3"/>'
              f'<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="18 0" dur="{f(18 / v)}s" repeatCount="indefinite"/></pattern>')
-    body += (f'<text x="{x0 - 8}" y="52" class="m" font-size="12" fill="{p["dim"]}" letter-spacing="2">LINE 1 · COLOUR SORTER</text>'
+    body += (f'<text x="{x0 - 10}" y="54" class="m" font-size="12" fill="{p["dim"]}" letter-spacing="1.5">'
+             f'conveyor-sorter · simulated</text>'
              f'<rect x="{x0 - 20}" y="{by - 17}" width="{x1 - x0 + 30}" height="34" rx="17" fill="{p["panel"]}" stroke="{p["line"]}"/>'
              f'<rect x="{x0 - 8}" y="{by - 13}" width="{x1 - x0 + 6}" height="26" fill="url(#belt)"/>'
              f'<circle cx="{x0 - 3}" cy="{by}" r="11" fill="{p["panel"]}" stroke="{p["dim"]}"/>'
-             f'<circle cx="{x1 - 3}" cy="{by}" r="11" fill="{p["panel"]}" stroke="{p["dim"]}"/>')
-    # Bins and pistons
-    for k, (gx, col) in enumerate(zip(gates, colours)):
+             f'<circle cx="{x1 - 3}" cy="{by}" r="11" fill="{p["panel"]}" stroke="{p["dim"]}"/>'
+             f'<text x="{x1 - 3}" y="{by + 38}" text-anchor="middle" class="m" font-size="11" fill="{p["dim"]}">END · green</text>')
+    for k, (gx, col, name) in gates.items():
         arrive = (gx - x0) / v
         push = drop / v
-        begin = (k * S + arrive) % (3 * S) - 3 * S
         D = 3 * S
-        body += (f'<rect x="{gx - 34}" y="{by + 38}" width="68" height="74" rx="8" fill="{p["bg2"]}" stroke="{col}" stroke-opacity=".7" stroke-dasharray="5 4"/>'
-                 f'<text x="{gx}" y="{by + 130}" text-anchor="middle" class="m" font-size="11" fill="{p["dim"]}" letter-spacing="1.5">{names[k]}</text>')
-        body += (f'<g><circle cx="{gx + 26}" cy="{by + 47}" r="4" fill="{col}" opacity=".25">'
-                 f'<animate attributeName="opacity" values=".25;1;.25;.25" keyTimes="0;{f(push / D)};{f((push + .5) / D)};1" '
-                 f'dur="{f(D)}s" begin="{f(begin)}s" repeatCount="indefinite"/></circle></g>')
-        body += (f'<g><rect x="{gx - 3}" y="56" width="6" height="74" fill="{p["dim"]}"/>'
-                 f'<rect x="{gx - 18}" y="126" width="36" height="8" rx="2" fill="{col}"/>'
+        begin = (k * S + arrive) % D - D
+        body += (f'<rect x="{gx - 34}" y="{by + 40}" width="68" height="76" rx="8" fill="{p["bg2"]}" stroke="{col}" stroke-opacity=".7" stroke-dasharray="5 4"/>'
+                 f'<text x="{gx}" y="{by + 136}" text-anchor="middle" class="m" font-size="11" fill="{p["dim"]}">{name}</text>'
+                 f'<g><rect x="{gx - 3}" y="60" width="6" height="80" fill="{p["dim"]}"/>'
+                 f'<rect x="{gx - 18}" y="{by - 24}" width="36" height="8" rx="2" fill="{col}"/>'
                  f'<animateTransform attributeName="transform" type="translate" values="0 0;0 {drop};0 0;0 0" '
                  f'keyTimes="0;{f(push / D)};{f((push + .35) / D)};1" dur="{f(D)}s" begin="{f(begin)}s" repeatCount="indefinite"/></g>'
-                 f'<rect x="{gx - 13}" y="62" width="26" height="50" rx="4" fill="{p["panel"]}" stroke="{p["line"]}"/>'
-                 f'<text x="{gx}" y="91" text-anchor="middle" class="m" font-size="10.5" fill="{p["dim"]}">Y{k}</text>')
+                 f'<rect x="{gx - 13}" y="66" width="26" height="52" rx="4" fill="{p["panel"]}" stroke="{p["line"]}"/>'
+                 f'<text x="{gx}" y="96" text-anchor="middle" class="m" font-size="9.5" fill="{p["dim"]}">'
+                 f'{"RED" if k == 0 else "BLUE"}</text>')
     # Colour sensor
-    sx = 600
+    sx = 610
     pass_t = (sx - x0) / v
     body += (f'<polygon points="{sx},{by - 30} {sx - 12},{by + 13} {sx + 12},{by + 13}" fill="{p["a1"]}" opacity=".08">'
              f'<animate attributeName="opacity" values=".08;.55;.08;.08" keyTimes="0;.08;.3;1" dur="{S}s" '
              f'begin="{f(pass_t - .1 - S * math.ceil(pass_t / S))}s" repeatCount="indefinite"/></polygon>'
-             f'<rect x="{sx - 16}" y="{by - 52}" width="32" height="22" rx="4" fill="{p["panel"]}" stroke="{p["a1"]}"/>'
-             f'<text x="{sx}" y="{by - 37}" text-anchor="middle" class="m" font-size="10" fill="{p["a1"]}">RGB</text>')
-    # Boxes
+             f'<rect x="{sx - 22}" y="{by - 52}" width="44" height="22" rx="4" fill="{p["panel"]}" stroke="{p["a1"]}"/>'
+             f'<text x="{sx}" y="{by - 37}" text-anchor="middle" class="m" font-size="10" fill="{p["a1"]}">colour</text>')
+    # Parts
     for i in range(n):
         k = i % 3
-        gx = gates[k]
-        travel = (gx - x0 + drop) / v
+        if k in gates:
+            gx = gates[k][0]
+            path = f"M{x0} {by}H{gx}V{by + drop}"
+            travel = (gx - x0 + drop) / v
+        else:
+            path = f"M{x0} {by}H{end_x}"
+            travel = (end_x - x0) / v
         tf = travel / P
         body += (f'<g opacity="0"><rect x="-10" y="-10" width="20" height="20" rx="3.5" fill="{colours[k]}" '
-                 f'stroke="{p["text"]}" stroke-opacity=".35" filter="url(#glow)"/>'
-                 f'<animateMotion path="M{x0} {by}H{gx}V{by + drop}" keyPoints="0;1;1" keyTimes="0;{f(tf)};1" '
+                 f'stroke="{p["text"]}" stroke-opacity=".35"/>'
+                 f'<animateMotion path="{path}" keyPoints="0;1;1" keyTimes="0;{f(tf)};1" '
                  f'calcMode="linear" dur="{f(P)}s" begin="{f(i * S - P)}s" repeatCount="indefinite"/>'
-                 f'<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.03;{f(tf + .03)};{f(tf + .08)};1" '
+                 f'<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.03;{f(tf + .02)};{f(tf + .07)};1" '
                  f'dur="{f(P)}s" begin="{f(i * S - P)}s" repeatCount="indefinite"/></g>')
-    # HMI readouts
-    rate = round(n / P * 60)
-    ry = H - 42
+    # Outputs, named as in the program
+    ry = H - 40
     body += f'<rect x="{x0 - 20}" y="{ry - 22}" width="{x1 - x0 + 30}" height="34" rx="8" fill="{p["panel"]}" stroke="{p["line"]}"/>'
     hx = x0
-    for label, val, col, blink in [("MODE", "AUTO", p["ok"], 1.4), ("RATE", f"{rate}/min", p["a1"], None),
-                                   ("STATE", "SORTING", p["a2"], .8), ("FAULTS", "0", p["ok"], None)]:
+    for label, col, blink in [("doMotor", p["ok"], None), ("doLampRun", p["ok"], 1.4),
+                              ("doPushRed", red, None), ("doPushBlue", blue, None), ("doLampFault", p["line"], None)]:
         body += led(hx, ry - 5, col, 3.5, blink)
-        body += (f'<text x="{hx + 12}" y="{ry}" class="m" font-size="12" fill="{p["dim"]}" letter-spacing="1.5">{label} '
-                 f'<tspan fill="{p["text"]}" font-weight="700">{esc(val)}</tspan></text>')
-        hx += 160
-    return doc(W, H, "Control room: animated PLC colour sorter", body, defs)
+        body += f'<text x="{hx + 12}" y="{ry}" class="m" font-size="12" fill="{p["text"]}">{label}</text>'
+        hx += 132
+    return doc(W, H, "Conveyor sorter: state machine and simulated belt", body, defs)
 
 
 def stack(p, c):
@@ -695,7 +690,7 @@ def stack(p, c):
         col = [p["a1"], p["a2"], p["a3"], p["ok"]][gi % 4]
         body += (f'<rect x="36" y="{gy - 2}" width="4" height="{bottom - gy + 4}" rx="2" fill="{col}" filter="url(#glow)"/>'
                  f'<text x="56" y="{gy + 18}" class="m" font-size="15" font-weight="800" fill="{p["text"]}" letter-spacing="3">{esc(group)}</text>'
-                 f'<text x="56" y="{gy + 36}" class="m" font-size="11" fill="{p["dim"]}" letter-spacing="1.5">SLOT {gi + 1:02d} · {len(items)} MODULES</text>')
+                 f'<text x="56" y="{gy + 36}" class="m" font-size="11" fill="{p["dim"]}" letter-spacing="1.5">{len(items)} items</text>')
         for x, y, w, name, learning in items:
             lc = p["warn"] if learning else col
             body += (f'<rect x="{f(x)}" y="{y}" width="{f(w)}" height="40" rx="7" fill="{p["panel"]}" stroke="{p["line"]}"/>'
@@ -729,7 +724,7 @@ def card(p, c, i, proj):
     body += (f'<rect x="28" y="26" width="{f(tw)}" height="24" rx="12" fill="{p["a1"]}" fill-opacity=".12" stroke="{p["a1"]}" stroke-opacity=".5"/>'
              f'{led(42, 38, p["a1"], 3, 2)}'
              f'<text x="52" y="42" class="m" font-size="11" font-weight="700" fill="{p["a1"]}" letter-spacing="1.5">{esc(tag)}</text>')
-    vis = "PRIVATE REPO" if proj["repo"] is None else "OPEN SOURCE"
+    vis = proj.get("note", "PRIVATE REPO") if proj["repo"] is None else "OPEN SOURCE"
     vcol = p["warn"] if proj["repo"] is None else p["ok"]
     body += (f'<text x="{f(28 + tw + 14)}" y="42" class="m" font-size="11" fill="{vcol}" letter-spacing="1.5">'
              f'{"◆" if proj["repo"] is None else "◇"} {vis}</text>')
@@ -776,7 +771,7 @@ def stats_card(p, c, st):
     ox, oy, ow, oh = 30, 160, 740, 282
     body += (f'<rect x="{ox}" y="{oy}" width="{ow}" height="{oh}" rx="10" fill="{p["panel"]}" stroke="{p["line"]}"/>'
              f'<text x="{ox + 20}" y="{oy + 28}" class="m" font-size="12" font-weight="700" fill="{p["text"]}" letter-spacing="2">'
-             f'SIGNAL <tspan fill="{p["dim"]}" font-weight="400">// commits per week, last 52 weeks</tspan></text>')
+             f'COMMITS PER WEEK <tspan fill="{p["dim"]}" font-weight="400">· last 12 months</tspan></text>')
     gx0, gy0, gw, gh = ox + 20, oy + 48, ow - 40, oh - 78
     for k in range(5):
         yy = gy0 + gh * k / 4
@@ -811,7 +806,7 @@ def stats_card(p, c, st):
     lx, lw = 790, W - 30 - 790
     body += (f'<rect x="{lx}" y="{oy}" width="{lw}" height="{oh}" rx="10" fill="{p["panel"]}" stroke="{p["line"]}"/>'
              f'<text x="{lx + 20}" y="{oy + 28}" class="m" font-size="12" font-weight="700" fill="{p["text"]}" letter-spacing="2">'
-             f'LANGUAGES <tspan fill="{p["dim"]}" font-weight="400">// public code</tspan></text>')
+             f'LANGUAGES <tspan fill="{p["dim"]}" font-weight="400">· public repos</tspan></text>')
     cols = [p["a1"], p["a2"], p["a3"], p["ok"], p["warn"], p["err"]]
     langs = st["languages"][:6]
     bar_w = lw - 40
@@ -826,7 +821,7 @@ def stats_card(p, c, st):
                  f'<animate attributeName="width" from="0" to="{f(bw)}" begin="{.4 + k * .15}s" dur="1.2s" fill="freeze" '
                  f'calcMode="spline" keySplines=".2 .8 .2 1" keyTimes="0;1"/></rect>')
     body += (f'<text x="{W - 34}" y="{H - 8}" text-anchor="end" class="m" font-size="10.5" fill="{p["dim"]}" letter-spacing="1">'
-             f'LAST SYNC {esc(st["updated"])} · refreshed daily by GitHub Actions</text>')
+             f'updated {esc(st["updated"])}</text>')
     return doc(W, H, "GitHub telemetry", body, defs)
 
 
@@ -840,11 +835,11 @@ def footer(p, c):
         d = "M" + " L".join(f"{x} {f(40 + amp * math.sin(2 * math.pi * x / per))}" for x in range(-per, W + 1, 10))
         body += (f'<path d="{d}" fill="none" stroke="url(#wv)" stroke-width="{2.2 - k * .5}" opacity="{op}" filter="url(#glow)">'
                  f'<animateTransform attributeName="transform" type="translate" from="0 0" to="{per} 0" dur="{dur}s" repeatCount="indefinite"/></path>')
-    body += (f'<text x="{W / 2}" y="98" text-anchor="middle" class="m" font-size="15" fill="{p["text"]}" letter-spacing="4">'
-             f'<tspan fill="{p["a2"]}">//</tspan> END OF TRANSMISSION <tspan fill="{p["a2"]}">//</tspan></text>'
+    body += (f'<text x="{W / 2}" y="98" text-anchor="middle" class="s" font-size="17" font-weight="600" fill="{p["text"]}">'
+             f'Thanks for reading.</text>'
              f'<text x="{W / 2}" y="120" text-anchor="middle" class="m" font-size="11.5" fill="{p["dim"]}" letter-spacing="1.5">'
-             f'thanks for stopping by · every graphic here is generated by build.py</text>')
-    return doc(W, H, "End of transmission", body, defs)
+             f'more on <tspan fill="{p["a1"]}">jhleez1.github.io</tspan></text>')
+    return doc(W, H, "Thanks for reading", body, defs)
 
 
 # --------------------------------------------------------------------------
@@ -923,7 +918,7 @@ def pic(name, alt, width="100%"):
             f'<img alt="{esc(alt)}" src="assets/{name}-dark.svg" width="{width}"></picture>')
 
 
-def readme(c):
+def readme(c, style):
     site = c["site"]
     login = c["login"]
     snake = f"https://raw.githubusercontent.com/{login}/{login}/output"
@@ -933,36 +928,56 @@ def readme(c):
         f'<a href="{site}">{pic("btn-portfolio", "Portfolio", "31%")}</a>&nbsp;'
         f'<a href="{site}/control.html">{pic("btn-control", "Control room", "31%")}</a>&nbsp;'
         f'<a href="{site}/projects.html">{pic("btn-projects", "Projects", "31%")}</a>\n',
-        f'<br>{pic("sec-01", "01 whoami")}\n',
+        f'<br>{pic("sec-01", "01 About")}\n',
         f'{pic("terminal", "About Jihan")}\n',
-        f'<br>{pic("sec-02", "02 control room")}\n',
-        f'<a href="{site}/control.html">{pic("control", "Animated PLC colour sorter with Structured Text")}</a>\n',
-        f'<br>{pic("sec-03", "03 stack")}\n',
+        f'<br>{pic("sec-02", "02 Control room")}\n',
+        f'<a href="{site}/conveyor-sorter/">{pic("control", "Conveyor sorter: Structured Text state machine and a simulated belt")}</a>\n',
+        f'<br>{pic("sec-03", "03 What I use")}\n',
         f'{pic("stack", "Tech stack")}\n',
-        f'<br>{pic("sec-04", "04 featured builds")}\n',
+        f'<br>{pic("sec-04", "04 Projects")}\n',
     ]
     cards = []
     for i, proj in enumerate(c["projects"]):
-        href = f"https://github.com/{login}/{proj['repo']}" if proj["repo"] else site + proj.get("link", "")
+        href = f"https://github.com/{login}/{proj['repo']}" if proj["repo"] else proj.get("link", site)
         cards.append(f'<a href="{href}">{pic(f"card-{i + 1}", proj["title"], "49%")}</a>')
     for i in range(0, len(cards), 2):
         parts.append("&nbsp;".join(cards[i:i + 2]) + "\n")
+    if style == "simple":
+        return "\n".join(parts + ["</div>\n"])
     parts += [
-        f'<br>{pic("sec-05", "05 telemetry")}\n',
+        f'<br>{pic("sec-05", "05 Activity")}\n',
         f'{pic("stats", "GitHub stats")}\n',
         f'<picture><source media="(prefers-color-scheme: dark)" srcset="{snake}/snake-dark.svg">'
         f'<source media="(prefers-color-scheme: light)" srcset="{snake}/snake-light.svg">'
         f'<img alt="Snake eating the contribution graph" src="{snake}/snake-dark.svg" width="100%"></picture>\n',
-        f'{pic("footer", "End of transmission")}\n',
+        f'{pic("footer", "Thanks for reading")}\n',
         "</div>\n",
     ]
     return "\n".join(parts)
 
 
-def workflow(theme):
+def workflow(theme, style):
     d, l = THEMES[theme]["dark"], THEMES[theme]["light"]
     dots_d = ",".join([d["panel"]] + [mix(d["panel"], d["a1"], t) for t in (.3, .55, .8, 1)])
     dots_l = ",".join([l["bg2"]] + [mix(l["bg2"], l["a1"], t) for t in (.3, .55, .8, 1)])
+    snake = f"""
+      - name: Draw the contribution snake
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{{{ github.repository_owner }}}}
+          outputs: |
+            dist/snake-light.svg?color_snake={l["a2"]}&color_dots={dots_l}
+            dist/snake-dark.svg?palette=github-dark&color_snake={d["a2"]}&color_dots={dots_d}
+
+      - name: Publish the snake to the output branch
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+          commit_message: Update snake
+        env:
+          GITHUB_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
+""" if style == "full" else ""
     return f"""# Generated by build.py.
 name: Refresh profile
 
@@ -1001,34 +1016,19 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || (git commit -m "Refresh profile stats" && git push)
-
-      - name: Draw the contribution snake
-        uses: Platane/snk/svg-only@v3
-        with:
-          github_user_name: ${{{{ github.repository_owner }}}}
-          outputs: |
-            dist/snake-light.svg?color_snake={l["a2"]}&color_dots={dots_l}
-            dist/snake-dark.svg?palette=github-dark&color_snake={d["a2"]}&color_dots={dots_d}
-
-      - name: Publish the snake to the output branch
-        uses: crazy-max/ghaction-github-pages@v4
-        with:
-          target_branch: output
-          build_dir: dist
-          commit_message: Update snake
-        env:
-          GITHUB_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
-"""
+{snake}"""
 
 
 # --------------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--theme", choices=sorted(THEMES))
+    ap.add_argument("--style", choices=["full", "simple"])
     ap.add_argument("--offline", action="store_true")
     args = ap.parse_args()
     c = CONFIG
     theme = args.theme or c["theme"]
+    style = args.style or c["style"]
 
     stats_path = ROOT / "stats.json"
     st = None
@@ -1055,21 +1055,25 @@ def main():
             "btn-portfolio": button(p, "PORTFOLIO", "◆"),
             "btn-control": button(p, "CONTROL ROOM", "▶"),
             "btn-projects": button(p, "PROJECTS", "▤"),
-            "sec-01": section(p, "01", "WHOAMI", "$ neofetch --profile"),
-            "sec-02": section(p, "02", "CONTROL ROOM", "a PLC scan cycle sorting parts by colour. click to play the real one"),
-            "sec-03": section(p, "03", "STACK", "modules installed in the rack"),
-            "sec-04": section(p, "04", "FEATURED BUILDS", "things that exist and run"),
-            "sec-05": section(p, "05", "TELEMETRY", "live from the GitHub API"),
+            "sec-01": section(p, "01", "About", "a bit about me"),
+            "sec-02": section(p, "02", "Control room", "the state machine from my conveyor sorter, on a simulated belt. Click to try the real simulator"),
+            "sec-03": section(p, "03", "What I use", "languages and tools I have actually built things with"),
+            "sec-04": section(p, "04", "Projects", "the ones worth a look"),
+            "sec-05": section(p, "05", "Activity", "updated every day from GitHub"),
         }
         for i, proj in enumerate(c["projects"]):
             out[f"card-{i + 1}"] = card(p, c, i, proj)
         for name, svg in out.items():
             (ASSETS / f"{name}-{mode}.svg").write_text(svg, encoding="utf-8")
-    (ROOT / "README.md").write_text(readme(c), encoding="utf-8")
+    # Clear out cards left over from projects that were removed from CONFIG
+    for old in ASSETS.glob("card-*.svg"):
+        if int(old.stem.split("-")[1]) > len(c["projects"]):
+            old.unlink()
+    (ROOT / "README.md").write_text(readme(c, style), encoding="utf-8")
     wf = ROOT / ".github" / "workflows"
     wf.mkdir(parents=True, exist_ok=True)
-    (wf / "refresh.yml").write_text(workflow(theme), encoding="utf-8")
-    print(f"built {len(out) * 2} images with the '{theme}' theme")
+    (wf / "refresh.yml").write_text(workflow(theme, style), encoding="utf-8")
+    print(f"built {len(out) * 2} images with the '{theme}' theme, '{style}' style")
 
 
 if __name__ == "__main__":

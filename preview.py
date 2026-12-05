@@ -1,5 +1,5 @@
-"""Writes preview.html: the README as GitHub would show it, with a dark/light switch."""
-import re
+﻿"""Writes preview.html: the README as GitHub would show it, with a dark/light switch."""
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -22,5 +22,5 @@ const imgs=[...document.querySelectorAll('picture')].map(p=>{{const i=p.querySel
 function setMode(m){{document.body.className=m;imgs.forEach(o=>o.i.src=m=='dark'?o.d:o.l)}}
 setMode(location.hash=='#light'?'light':'dark');
 </script>"""
-(ROOT / "preview.html").write_text(html, encoding="utf-8")
+(ROOT / f"preview-{sys.argv[1]}.html" if len(sys.argv) > 1 else ROOT / "preview.html").write_text(html, encoding="utf-8")
 print("preview.html written")
