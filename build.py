@@ -912,10 +912,17 @@ def fetch_stats(c):
 # --------------------------------------------------------------------------
 # README and workflow
 # --------------------------------------------------------------------------
+def asset(name):
+    """Path with a content hash, so GitHub's image cache picks up every change."""
+    import hashlib
+    digest = hashlib.sha1((ASSETS / name).read_bytes()).hexdigest()[:10]
+    return f"assets/{name}?v={digest}"
+
+
 def pic(name, alt, width="100%"):
-    return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="assets/{name}-dark.svg">'
-            f'<source media="(prefers-color-scheme: light)" srcset="assets/{name}-light.svg">'
-            f'<img alt="{esc(alt)}" src="assets/{name}-dark.svg" width="{width}"></picture>')
+    return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{asset(name + "-dark.svg")}">'
+            f'<source media="(prefers-color-scheme: light)" srcset="{asset(name + "-light.svg")}">'
+            f'<img alt="{esc(alt)}" src="{asset(name + "-dark.svg")}" width="{width}"></picture>')
 
 
 def readme(c, style):
