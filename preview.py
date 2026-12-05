@@ -3,7 +3,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-readme = (ROOT / "README.md").read_text(encoding="utf-8")
+import re
+readme = re.sub(r"https://raw\.githubusercontent\.com/[^/]+/[^/]+/main/(assets/[^?\"]+)\?v=\w+", r"", (ROOT / "README.md").read_text(encoding="utf-8"))
 html = f"""<!doctype html><meta charset="utf-8"><title>Profile preview</title>
 <style>
 body{{margin:0;font-family:system-ui;transition:background .3s}}

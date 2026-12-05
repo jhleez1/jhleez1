@@ -916,7 +916,7 @@ def asset(name):
     """Path with a content hash, so GitHub's image cache picks up every change."""
     import hashlib
     digest = hashlib.sha1((ASSETS / name).read_bytes()).hexdigest()[:10]
-    return f"assets/{name}?v={digest}"
+    return f"https://raw.githubusercontent.com/{CONFIG['login']}/{CONFIG['login']}/main/assets/{name}?v={digest}"
 
 
 def pic(name, alt, width="100%"):
