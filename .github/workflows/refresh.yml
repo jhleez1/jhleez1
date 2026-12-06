@@ -36,20 +36,3 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || (git commit -m "Refresh profile stats" && git push)
-
-      - name: Draw the contribution snake
-        uses: Platane/snk/svg-only@v3
-        with:
-          github_user_name: ${{ github.repository_owner }}
-          outputs: |
-            dist/snake-light.svg?color_snake=#c026d3&color_dots=#eef2fa,#a7d1eb,#6cb6de,#319ad1,#0284c7
-            dist/snake-dark.svg?palette=github-dark&color_snake=#ff2bd6&color_dots=#0b1222,#085164,#05869c,#02bbd3,#00e5ff
-
-      - name: Publish the snake to the output branch
-        uses: crazy-max/ghaction-github-pages@v4
-        with:
-          target_branch: output
-          build_dir: dist
-          commit_message: Update snake
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
