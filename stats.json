@@ -1,8 +1,8 @@
 {
-  "contributions": 64,
-  "current_streak": 5,
-  "longest_streak": 5,
-  "active_days": 11,
+  "contributions": 54,
+  "current_streak": 2,
+  "longest_streak": 2,
+  "active_days": 7,
   "repos": 11,
   "stars": 0,
   "weeks": [
@@ -48,7 +48,6 @@
     0,
     0,
     0,
-    1,
     0,
     0,
     0,
@@ -56,8 +55,9 @@
     0,
     0,
     0,
-    25,
-    18,
+    0,
+    23,
+    11,
     0
   ],
   "languages": [

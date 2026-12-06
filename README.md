@@ -27,6 +27,6 @@
 
 <br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/sec-05-dark.svg?v=acb21a8204"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/sec-05-light.svg?v=ef9507369c"><img alt="Activity" src="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/sec-05-dark.svg?v=acb21a8204" width="100%"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/stats-dark.svg?v=20f5f2bd92"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/stats-light.svg?v=207668357d"><img alt="GitHub stats" src="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/stats-dark.svg?v=20f5f2bd92" width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/stats-dark.svg?v=86d439dc4b"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/stats-light.svg?v=b5dbdee54a"><img alt="GitHub stats" src="https://raw.githubusercontent.com/jhleez1/jhleez1/main/assets/stats-dark.svg?v=86d439dc4b" width="100%"></picture>
 
 </div>
