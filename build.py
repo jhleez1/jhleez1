@@ -29,8 +29,8 @@ CONFIG = {
     "login": "jhleez1",
     "name": "JIHAN LEE",
     "theme": "panel",
-    # "full" has the activity section. "simple" leaves it out.
-    "style": "full",
+    # "classic" is a markdown README with live widgets. "full" and "simple" use the drawn SVG panels.
+    "style": "classic",
     "site": "https://jhleez1.github.io",
     "since": 2023,
     "roles": [
@@ -97,6 +97,14 @@ CONFIG = {
 }
 
 THEMES = {
+    "neonled": {
+        "dark": dict(bg="#070a12", bg2="#0c1222", panel="#0c1222", line="#1d2a44", grid="#121a2e",
+                     text="#e6f1ff", dim="#7f92b8", a1="#00e5ff", a2="#ff5fd8", a3="#8b5cff",
+                     ok="#39ff88", warn="#ffb020", err="#ff4d6d", led1="#00e5ff", led2="#ff2bd6", disp="#05070d"),
+        "light": dict(bg="#eef2fa", bg2="#e2e8f4", panel="#e2e8f4", line="#c5cfe3", grid="#d8dff0",
+                      text="#0d1526", dim="#56688c", a1="#0284c7", a2="#c026d3", a3="#6d28d9",
+                      ok="#059669", warn="#d97706", err="#e11d48", led1="#00e5ff", led2="#ff2bd6", disp="#05070d"),
+    },
     "panel": {
         "dark": dict(bg="#121416", bg2="#191c1f", panel="#191c1f", line="#2d3136", grid="#202327",
                      text="#e9e7e2", dim="#8c9197", a1="#ffa62b", a2="#79b0ff", a3="#3d8bff",
@@ -322,11 +330,43 @@ def seven_seg_text(x, y, w, h, text, on, off, gap=None):
     return out, cx - gap
 
 
+def name_block(p, c, style, x, y, w, h):
+    """The name, drawn without the dot-matrix sign. x, y, w, h is the space it fills."""
+    name = c["name"]
+    if style == "type":
+        # Plain heavy lettering with a small handle above it
+        return (f'<text x="{x}" y="{y + 18}" class="m" font-size="14" fill="{p["a1"]}" letter-spacing="3">@{esc(c["login"])}</text>'
+                f'<text x="{x - 4}" y="{y + h - 8}" class="s" font-size="96" font-weight="800" letter-spacing="1" '
+                f'fill="{p["text"]}">{esc(name)}</text>')
+    if style == "neon":
+        # A neon-tube sign: a glowing tube with a bright core, on a dark backing board
+        tube = p.get("led1", p["a1"])
+        return (f'<filter id="tube" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>'
+                f'<rect x="{x}" y="{y}" width="{f(w)}" height="{f(h)}" rx="6" fill="{p.get("disp", "#141619")}" stroke="{p["line"]}" stroke-width="3"/>'
+                f'<g class="s" font-size="84" font-weight="700" letter-spacing="6" fill="none" stroke-linejoin="round">'
+                f'<text x="{x + 28}" y="{y + h - 30}" stroke="{tube}" stroke-width="7" opacity=".55" filter="url(#tube)">{esc(name)}</text>'
+                f'<text x="{x + 28}" y="{y + h - 30}" stroke="{tube}" stroke-width="3.2">{esc(name)}</text>'
+                f'<text x="{x + 28}" y="{y + h - 30}" stroke="#f4feff" stroke-width="1" opacity=".9">{esc(name)}</text></g>')
+    if style == "plate":
+        # An engraved metal rating plate, like the one riveted to a machine
+        metal, ink = "#c7cbd0", "#24272b"
+        out = (f'<rect x="{x}" y="{y}" width="{f(w)}" height="{f(h)}" rx="5" fill="{metal}" stroke="#8d9298" stroke-width="2"/>'
+               f'<rect x="{x + 6}" y="{y + 6}" width="{f(w - 12)}" height="{f(h - 12)}" rx="3" fill="none" stroke="#9ea3a9"/>')
+        for sx, sy in ((x + 16, y + 16), (x + w - 16, y + 16), (x + 16, y + h - 16), (x + w - 16, y + h - 16)):
+            out += (f'<circle cx="{f(sx)}" cy="{f(sy)}" r="5" fill="#a7acb2" stroke="#7d8288"/>'
+                    f'<path d="M{f(sx - 3)} {f(sy)}H{f(sx + 3)}M{f(sx)} {f(sy - 3)}V{f(sy + 3)}" stroke="#666b71" stroke-width="1.2"/>')
+        out += (f'<text x="{x + 36}" y="{y + 36}" class="m" font-size="12" font-weight="700" fill="{ink}" letter-spacing="2.5">'
+                f'TYPE JHLEEZ1   ·   REV 2026   ·   MADE IN UK</text>'
+                f'<text x="{x + 34}" y="{y + h - 22}" class="s" font-size="76" font-weight="800" fill="{ink}" letter-spacing="3">{esc(name)}</text>')
+        return out
+    raise ValueError(style)
+
+
 def hero(p, c):
     W, H = 1200, 400
     _, body = backdrop(p, W, H)
     # LED displays sit behind dark glass in both GitHub themes
-    disp, amber, green = "#141619", "#ffa62b", "#39d86a"
+    disp, amber, green = p.get("disp", "#141619"), p.get("led1", "#ffa62b"), p.get("led2", "#39d86a")
     off = mix(disp, amber, .13)
 
     # Name on a dot-matrix display. Columns light up left to right once, like the sign powering on.
@@ -336,26 +376,31 @@ def hero(p, c):
     dx, dy = 70, 70
     pad = 16
     dw, dh = cols * pitch + 2 * pad, 7 * pitch + 2 * pad
-    body += (f'<rect x="{dx - pad}" y="{dy - pad}" width="{f(dw)}" height="{f(dh)}" rx="4" fill="{disp}" stroke="{p["line"]}" stroke-width="3"/>')
-    lit_cols = {}
-    for i, ch in enumerate(text):
-        for row, bits in enumerate(GLYPHS.get(ch, GLYPHS[" "])):
-            for k, b in enumerate(bits):
-                col = i * 6 + k
-                x, y = dx + col * pitch + pitch / 2, dy + row * pitch + pitch / 2
-                if b == "1":
-                    lit_cols.setdefault(col, []).append((x, y))
-                else:
-                    body += f'<circle cx="{f(x)}" cy="{f(y)}" r="{r}" fill="{off}"/>'
-        if i < len(text) - 1:  # spacer column
-            col = i * 6 + 5
-            for row in range(7):
-                body += f'<circle cx="{f(dx + col * pitch + pitch / 2)}" cy="{f(dy + row * pitch + pitch / 2)}" r="{r}" fill="{off}"/>'
-    for col, pts in sorted(lit_cols.items()):
-        dots = "".join(f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(r * 1.7)}" fill="{amber}" opacity=".18"/>'
-                       f'<circle cx="{f(x)}" cy="{f(y)}" r="{r}" fill="{amber}"/>' for x, y in pts)
-        body += (f'<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="{f(.3 + col * .03)}s" dur=".05s" fill="freeze"/>'
-                 f'{dots}</g>')
+    style = c.get("name_style", "led")
+    if style == "led":
+        body += (f'<rect x="{dx - pad}" y="{dy - pad}" width="{f(dw)}" height="{f(dh)}" rx="4" fill="{disp}" stroke="{p["line"]}" stroke-width="3"/>')
+        lit_cols = {}
+        for i, ch in enumerate(text):
+            for row, bits in enumerate(GLYPHS.get(ch, GLYPHS[" "])):
+                for k, b in enumerate(bits):
+                    col = i * 6 + k
+                    x, y = dx + col * pitch + pitch / 2, dy + row * pitch + pitch / 2
+                    if b == "1":
+                        lit_cols.setdefault(col, []).append((x, y))
+                    else:
+                        body += f'<circle cx="{f(x)}" cy="{f(y)}" r="{r}" fill="{off}"/>'
+            if i < len(text) - 1:  # spacer column
+                col = i * 6 + 5
+                for row in range(7):
+                    body += f'<circle cx="{f(dx + col * pitch + pitch / 2)}" cy="{f(dy + row * pitch + pitch / 2)}" r="{r}" fill="{off}"/>'
+        for col, pts in sorted(lit_cols.items()):
+            dots = "".join(f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(r * 1.7)}" fill="{amber}" opacity=".18"/>'
+                           f'<circle cx="{f(x)}" cy="{f(y)}" r="{r}" fill="{amber}"/>' for x, y in pts)
+            body += (f'<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="{f(.3 + col * .03)}s" dur=".05s" fill="freeze"/>'
+                     f'{dots}</g>')
+
+    else:
+        body += name_block(p, c, style, dx - pad, dy - pad, dw, dh)
 
     sub_y = dy + dh + 18
     body += (f'<text x="{dx - pad}" y="{sub_y + 26}" class="s" font-size="22" fill="{p["text"]}">'
@@ -697,13 +742,14 @@ def stats_card(p, c, st):
               ("YEARS CODING", f'{dt.date.today().year - c["since"]}', f'since {c["since"]}')]
     tw = (W - 60 - 4 * 14) / 5
     amber = p["a1"]
-    disp = "#141619"
+    disp = p.get("disp", "#141619")
+    led1 = p.get("led1", "#ffa62b")
     for i, (label, val, sub) in enumerate(tiles):
         x = 30 + i * (tw + 14)
         body += (f'<rect x="{f(x)}" y="30" width="{f(tw)}" height="116" rx="4" fill="{p["bg2"]}" stroke="{p["line"]}"/>'
                  f'<text x="{f(x + 16)}" y="54" class="m" font-size="11" font-weight="700" fill="{p["dim"]}" letter-spacing="2">{label}</text>')
         body += f'<rect x="{f(x + 10)}" y="62" width="{f(tw - 20)}" height="50" rx="3" fill="{disp}"/>'
-        digits, _ = seven_seg_text(x + 20, 68, 20, 38, val, "#ffa62b", mix(disp, "#ffa62b", .09), 8)
+        digits, _ = seven_seg_text(x + 20, 68, 20, 38, val, led1, mix(disp, led1, .09), 8)
         body += digits
         body += f'<text x="{f(x + 16)}" y="132" class="m" font-size="11" fill="{p["dim"]}">{esc(sub)}</text>'
 
@@ -920,15 +966,262 @@ jobs:
 
 
 # --------------------------------------------------------------------------
+# --------------------------------------------------------------------------
+# "classic" style: a markdown README with live widgets, real recordings and real code
+# --------------------------------------------------------------------------
+TOKYO = "70A5FD"  # matches the tokyonight theme of the stats cards
+
+STACK_BADGES = [
+    ("Python", "3776AB", "python", "white"),
+    ("JavaScript", "F7DF1E", "javascript", "black"),
+    ("TypeScript", "3178C6", "typescript", "white"),
+    ("C", "A8B9CC", "c", "black"),
+    ("Structured Text", "E2001A", "", "white"),
+    ("STEP 7 STL", "009999", "siemens", "white"),
+    ("B%26R Automation Studio", "FF8200", "", "white"),
+    ("Django", "092E20", "django", "white"),
+    ("Three.js", "000000", "threedotjs", "white"),
+    ("WebAssembly", "654FF0", "webassembly", "white"),
+    ("LaTeX", "008080", "latex", "white"),
+    ("Git", "F05032", "git", "white"),
+]
+
+# Lines 38-59 of conveyor-sorter/src/ConveyorSorter/Cyclic.st, unchanged
+TRACKING_ST = """(* ---------- 3. Tracking: remember each part at the colour sensor ---------- *)
+SensorEdge(CLK := diPartAtSensor);
+
+IF State = STATE_RUNNING AND SensorEdge.Q THEN
+    IF diColourRed THEN
+        IF RedCount < QUEUE_SIZE THEN
+            RedQueue[(RedHead + RedCount) MOD QUEUE_SIZE] := aiEncoder + RED_OFFSET;
+            RedCount := RedCount + 1;
+        ELSE
+            DroppedParts := DroppedParts + 1;
+        END_IF;
+    ELSIF diColourBlue THEN
+        IF BlueCount < QUEUE_SIZE THEN
+            BlueQueue[(BlueHead + BlueCount) MOD QUEUE_SIZE] := aiEncoder + BLUE_OFFSET;
+            BlueCount := BlueCount + 1;
+        ELSE
+            DroppedParts := DroppedParts + 1;
+        END_IF;
+    ELSE
+        GreenParts := GreenParts + 1;  (* green rides to the end of the belt *)
+    END_IF;
+END_IF;"""
+
+TREE = """Algorithms & Automation
+       │
+       ├── PLC programming
+       │     ├── B&R Automation Studio · Structured Text
+       │     ├── Siemens STEP 7 STL · STEP 5 · Ladder
+       │     ├── State machines, E-STOP latching, encoder tracking
+       │     └── Backtracking with a hand-built stack (no recursion on a PLC)
+       │
+       ├── Problem setting
+       │     ├── 69 original problems for BIO, Perse, BMO and BPhO practice
+       │     └── Python marked automatically in a wasmtime sandbox
+       │
+       ├── Simulators
+       │     ├── Conveyor belt physics in the browser, running the same logic as the PLC
+       │     ├── An S7 CPU emulator that runs real STL, scan by scan
+       │     └── The solar system in 3D with Three.js
+       │
+       └── Tools
+             └── st-tidy: a formatter and linter for Structured Text"""
+
+
+def media(name):
+    import hashlib
+    digest = hashlib.sha1((ROOT / "media" / name).read_bytes()).hexdigest()[:10]
+    return f"https://raw.githubusercontent.com/{CONFIG['login']}/{CONFIG['login']}/main/media/{name}?v={digest}"
+
+
+def readme_classic(c):
+    from urllib.parse import quote
+    login, site = c["login"], c["site"]
+    lines = "PLC programmer · Structured Text and STEP 7;Writing olympiad problems for Lemma;Backtracking on a PLC, without recursion;Maths, algorithms and the machines they run on"
+    typing = (f"https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=1200&color={TOKYO}"
+              f"&center=true&vCenter=true&width=620&lines={quote(lines, safe=';')}")
+
+    def badge(label, color, logo="", logo_color="white", style="for-the-badge"):
+        url = f"https://img.shields.io/badge/{label.replace(' ', '_').replace('-', '--')}-{color}?style={style}"
+        if logo:
+            url += f"&logo={logo}&logoColor={logo_color}"
+        return url
+
+    def b(label, color, logo="", logo_color="white"):
+        return f'<img src="{badge(label, color, logo, logo_color)}" alt="{esc(label.replace("%26", "&"))}"/>'
+
+    links = " ".join([
+        f'<a href="{site}"><img src="{badge("Portfolio", TOKYO, "githubpages", "white")}" alt="Portfolio"/></a>',
+        f'<a href="{site}/projects.html"><img src="{badge("Projects", "BF91F3", "", "white")}" alt="Projects"/></a>',
+        f'<a href="{site}/conveyor-sorter/"><img src="{badge("Try the conveyor", "38BDAE", "", "white")}" alt="conveyor-sorter demo"/></a>',
+        f'<a href="{site}/traffic-light-controller/"><img src="{badge("Try the traffic lights", "E0AF68", "", "black")}" alt="traffic lights demo"/></a>',
+    ])
+    stack = "\n".join(b(*s) for s in STACK_BADGES)
+    cards = "https://github-profile-summary-cards.vercel.app/api/cards"
+    years = dt.date.today().year - c["since"]
+    return f"""<!-- Generated by build.py. Edit CONFIG in build.py and run it, rather than editing this file. -->
+<div align="center">
+
+# Hi there, I'm Jihan Lee 👋
+
+**🏭 PLC programmer · 🧮 Algorithms · 📐 Maths**
+
+*Year 12 · Maths, Further Maths, Physics and Computer Science · UK*
+
+<img src="{typing}" alt="Typing banner"/>
+
+{links}
+
+</div>
+
+---
+
+## 👨‍💻 About me
+
+I write algorithms, and programs for PLCs: the controllers that run factory machines. Sometimes both at once, which is how I ended up with a Sudoku solver running on a B&R PLC.
+
+| | |
+| --- | --- |
+| 🎓 **School** | Year 12: Maths, Further Maths, Physics and Computer Science |
+| 🏭 **Automation** | B&R Automation Studio (Structured Text) · Siemens STEP 7 (STL) and STEP 5 |
+| 🧩 **Building** | **Lemma**, olympiad practice for BIO, Perse, BMO and BPhO: 69 problems so far, Python marked automatically |
+| 🛰️ **Consulting** | Programming consultant for Tonbridge School's CanSat 2027 team |
+| 📚 **Learning** | Siemens TIA Portal and OPC UA |
+| 🌏 **Languages** | English · 한국어 |
+| ⏱️ **Coding since** | {c["since"]} ({years} years) |
+
+## 🔬 What I build
+
+```
+{TREE}
+```
+
+## 🎬 See it running
+
+These are screen recordings of my simulators, not mock-ups. Click either one to try it yourself.
+
+<p align="center">
+<a href="{site}/conveyor-sorter/"><img src="{media("conveyor.gif")}" width="100%" alt="conveyor-sorter: parts sorted by colour on a simulated belt"/></a>
+</p>
+
+<p align="center">
+<a href="{site}/traffic-light-controller/"><img src="{media("traffic.gif")}" width="62%" alt="traffic-light-controller: STEP 7 STL running on an S7 emulator"/></a>
+</p>
+
+<details>
+<summary><b>📄 Some real code: how the conveyor keeps track of each part</b></summary>
+
+<br>
+
+The pushers sit further down the belt than the colour sensor, so the program can't just fire a pusher when it sees a colour. Instead it stores *encoder now + distance to the pusher* in a fixed-size ring buffer (PLCs avoid dynamic memory), and fires when the belt has moved that far. From [`Cyclic.st`](https://github.com/{login}/conveyor-sorter/blob/main/src/ConveyorSorter/Cyclic.st#L38-L59):
+
+```pascal
+{TRACKING_ST}
+```
+
+</details>
+
+## 🚀 Highlights
+
+| Project | What it is | Built with |
+| --- | --- | --- |
+| 🧩 **Lemma** · [private – available on request]({site}/projects.html) | Olympiad practice site: 69 original problems, Python marked against hidden tests in a wasmtime sandbox | Python · Django · WebAssembly |
+| 🔢 **[plc-sudoku-solver](https://github.com/{login}/plc-sudoku-solver)** | Backtracking Sudoku solver on a B&R PLC. PLCs can't recurse, so it keeps its own stack of board states | Structured Text · B&R |
+| 🏭 **[conveyor-sorter](https://github.com/{login}/conveyor-sorter)** | Colour-sorting conveyor with encoder tracking and an E-STOP latch, plus a browser simulator | Structured Text · JavaScript |
+| 🚦 **[traffic-light-controller](https://github.com/{login}/traffic-light-controller)** | A junction with a pedestrian crossing in STEP 7 STL, run by an S7 emulator I wrote | STEP 7 STL · JavaScript |
+| 🧹 **[st-tidy](https://github.com/{login}/st-tidy)** | Formatter and linter for IEC 61131-3 Structured Text | Python |
+| 🪐 **[Space-Sim](https://github.com/{login}/Space-Sim)** | Planets and stars in 3D, with their orbits | JavaScript · Three.js |
+| 🗂️ **[revise](https://github.com/{login}/revise)** | Offline flashcards with spaced repetition and a focus timer | JavaScript |
+
+## 🛠️ Tech stack
+
+<p align="center">
+{stack}
+</p>
+
+## 📊 GitHub stats
+
+<p align="center">
+<img src="{cards}/repos-per-language?username={login}&theme=tokyonight" width="49%" alt="Repos per language"/>
+<img src="{cards}/most-commit-language?username={login}&theme=tokyonight" width="49%" alt="Most used languages in commits"/>
+</p>
+
+<p align="center">
+<img src="{cards}/profile-details?username={login}&theme=tokyonight" width="100%" alt="Profile details"/>
+</p>
+
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/{login}/{login}/output/snake-dark.svg">
+<source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/{login}/{login}/output/snake-light.svg">
+<img src="https://raw.githubusercontent.com/{login}/{login}/output/snake-dark.svg" alt="Snake eating my contribution graph"/>
+</picture>
+</p>
+
+<p align="center"><i>More about me and my projects on <a href="{site}">jhleez1.github.io</a></i></p>
+"""
+
+
+SNAKE_WORKFLOW = """# Generated by build.py.
+name: Draw the contribution snake
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile
+  cancel-in-progress: true
+
+jobs:
+  snake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Draw the contribution snake
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/snake-light.svg?color_snake=#7aa2f7&color_dots=#ebedf0,#c6d4f5,#9cb5ee,#7aa2f7,#4f6fd1
+            dist/snake-dark.svg?palette=github-dark&color_snake=#bb9af7&color_dots=#1a1b27,#2c3a66,#3d5aa0,#5a7fd6,#70a5fd
+
+      - name: Publish the snake to the output branch
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+          commit_message: Update snake
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+"""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--theme", choices=sorted(THEMES))
-    ap.add_argument("--style", choices=["full", "simple"])
+    ap.add_argument("--style", choices=["classic", "full", "simple"])
     ap.add_argument("--offline", action="store_true")
     args = ap.parse_args()
     c = CONFIG
     theme = args.theme or c["theme"]
     style = args.style or c["style"]
+    if style == "classic":
+        # Markdown README with live widgets. Only the snake needs a workflow.
+        (ROOT / "README.md").write_text(readme_classic(c), encoding="utf-8")
+        wf = ROOT / ".github" / "workflows"
+        wf.mkdir(parents=True, exist_ok=True)
+        (wf / "refresh.yml").write_text(SNAKE_WORKFLOW, encoding="utf-8")
+        print("built the classic README")
+        return
 
     stats_path = ROOT / "stats.json"
     st = None
