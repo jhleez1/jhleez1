@@ -62,7 +62,7 @@ These are screen recordings of my simulators, not mock-ups. Click either one to 
 </p>
 
 <p align="center">
-<a href="https://jhleez1.github.io/traffic-light-controller/"><img src="https://raw.githubusercontent.com/jhleez1/jhleez1/main/media/traffic.gif?v=44538360a7" width="62%" alt="traffic-light-controller: STEP 7 STL running on an S7 emulator"/></a>
+<a href="https://jhleez1.github.io/traffic-light-controller/"><img src="https://raw.githubusercontent.com/jhleez1/jhleez1/main/media/traffic.gif?v=f5d2b87049" width="62%" alt="traffic-light-controller: STEP 7 STL running on an S7 emulator"/></a>
 </p>
 
 <details>
