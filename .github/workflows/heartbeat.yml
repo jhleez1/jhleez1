@@ -1,0 +1,25 @@
+name: heartbeat
+
+# One small commit a day so the contribution streak keeps going.
+# It only touches .github/heartbeat; the README and profile are unchanged.
+on:
+  schedule:
+    - cron: "17 7 * * *"   # 07:17 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  beat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Commit today's heartbeat
+        run: |
+          date -u +%Y-%m-%d > .github/heartbeat
+          git config user.name "Jihan Lee"
+          git config user.email "176844793+jhleez1@users.noreply.github.com"
+          git add .github/heartbeat
+          git diff --cached --quiet || git commit -m "heartbeat $(date -u +%Y-%m-%d)"
+          git push
