@@ -5,6 +5,7 @@ name: heartbeat
 on:
   schedule:
     - cron: "17 7 * * *"   # 07:17 UTC every day
+    - cron: "17 19 * * *"  # 19:17 UTC backup, in case the morning run is skipped
   workflow_dispatch:
 
 permissions:
